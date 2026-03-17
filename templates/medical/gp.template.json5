@@ -31,6 +31,16 @@ HIPAA Compliance: All patient data is encrypted end-to-end. Never log PII.`,
     ]
   },
   
+  // OpenClaw Medical Skills (from OpenClaw-Medical-Skills library)
+  skills: [
+    "medical-entity-extractor",
+    "clinical-decision-support",
+    "drug-drug-interaction",
+    "clinical-reports",
+    "pubmed-search",
+    "patiently-ai"
+  ],
+
   knowledgeFiles: [
     "medical/icd10-common.jsonl",
     "medical/medications.jsonl",

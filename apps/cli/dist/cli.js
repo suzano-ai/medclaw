@@ -6,6 +6,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 const commander_1 = require("commander");
 const chalk_1 = __importDefault(require("chalk"));
+const utils_1 = require("@medclaw/utils");
 const program = new commander_1.Command();
 program
     .name('medclaw')
@@ -52,12 +53,64 @@ program
     console.log(chalk_1.default.gray('   - finance/tax-advisor'));
     console.log(chalk_1.default.gray('   - sports/performance-coach'));
 });
+// Skills commands
+const skills = program
+    .command('skills')
+    .description('Manage OpenClaw medical skills');
+skills
+    .command('list')
+    .description('List all available skills by category')
+    .action(() => {
+    console.log(chalk_1.default.blue('Available Medical Skills (OpenClaw-Medical-Skills)\n'));
+    const categories = ['clinical', 'research', 'patient-facing', 'administrative', 'developer'];
+    for (const category of categories) {
+        const categorySkills = (0, utils_1.getSkillsByCategory)(category);
+        if (categorySkills.length === 0)
+            continue;
+        console.log(chalk_1.default.yellow(`  ${category.toUpperCase()}`));
+        for (const skill of categorySkills) {
+            console.log(chalk_1.default.white(`    ${skill.name}`));
+            console.log(chalk_1.default.gray(`      ${skill.description}`));
+        }
+        console.log();
+    }
+    console.log(chalk_1.default.gray('  Run "medclaw skills info <name>" for details'));
+});
+skills
+    .command('info <name>')
+    .description('Show details about a skill')
+    .action((name) => {
+    const skill = (0, utils_1.getSkill)(name);
+    if (!skill) {
+        console.log(chalk_1.default.red(`Skill not found: ${name}`));
+        console.log(chalk_1.default.gray('Run "medclaw skills list" to see available skills'));
+        return;
+    }
+    console.log(chalk_1.default.blue(`\n  ${skill.name} v${skill.version}\n`));
+    console.log(chalk_1.default.white(`  ${skill.description}\n`));
+    console.log(chalk_1.default.gray(`  Category:  ${skill.category}`));
+    console.log(chalk_1.default.gray(`  Tags:      ${skill.tags.join(', ')}`));
+    console.log(chalk_1.default.gray(`  Source:    ${skill.source}\n`));
+});
+skills
+    .command('install <name>')
+    .description('Install a skill from the OpenClaw registry')
+    .action((name) => {
+    const skill = (0, utils_1.getSkill)(name);
+    if (!skill) {
+        console.log(chalk_1.default.red(`Skill not found: ${name}`));
+        return;
+    }
+    console.log(chalk_1.default.blue(`Installing skill: ${name}...`));
+    console.log(chalk_1.default.gray(`  Source: ${skill.source}`));
+    console.log(chalk_1.default.green(`Skill "${name}" installed successfully (stub)`));
+});
 // Config commands
 program
     .command('config')
     .description('Manage configuration')
     .action(() => {
-    console.log(chalk_1.default.blue('⚙️  Config management'));
+    console.log(chalk_1.default.blue('Config management'));
     console.log(chalk_1.default.gray('   Subcommands: view, set, reset'));
 });
 program.parse(process.argv);

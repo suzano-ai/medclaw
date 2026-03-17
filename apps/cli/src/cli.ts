@@ -3,6 +3,7 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { AgentConfig, TemplateConfig } from '@medclaw/types';
+import { getAllSkills, getSkill, getSkillsByCategory, SkillCategory } from '@medclaw/utils';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -58,12 +59,67 @@ program
     console.log(chalk.gray('   - sports/performance-coach'));
   });
 
+// Skills commands
+const skills = program
+  .command('skills')
+  .description('Manage OpenClaw medical skills');
+
+skills
+  .command('list')
+  .description('List all available skills by category')
+  .action(() => {
+    console.log(chalk.blue('Available Medical Skills (OpenClaw-Medical-Skills)\n'));
+    const categories: SkillCategory[] = ['clinical', 'research', 'patient-facing', 'administrative', 'developer'];
+    for (const category of categories) {
+      const categorySkills = getSkillsByCategory(category);
+      if (categorySkills.length === 0) continue;
+      console.log(chalk.yellow(`  ${category.toUpperCase()}`));
+      for (const skill of categorySkills) {
+        console.log(chalk.white(`    ${skill.name}`));
+        console.log(chalk.gray(`      ${skill.description}`));
+      }
+      console.log();
+    }
+    console.log(chalk.gray('  Run "medclaw skills info <name>" for details'));
+  });
+
+skills
+  .command('info <name>')
+  .description('Show details about a skill')
+  .action((name: string) => {
+    const skill = getSkill(name);
+    if (!skill) {
+      console.log(chalk.red(`Skill not found: ${name}`));
+      console.log(chalk.gray('Run "medclaw skills list" to see available skills'));
+      return;
+    }
+    console.log(chalk.blue(`\n  ${skill.name} v${skill.version}\n`));
+    console.log(chalk.white(`  ${skill.description}\n`));
+    console.log(chalk.gray(`  Category:  ${skill.category}`));
+    console.log(chalk.gray(`  Tags:      ${skill.tags.join(', ')}`));
+    console.log(chalk.gray(`  Source:    ${skill.source}\n`));
+  });
+
+skills
+  .command('install <name>')
+  .description('Install a skill from the OpenClaw registry')
+  .action((name: string) => {
+    const skill = getSkill(name);
+    if (!skill) {
+      console.log(chalk.red(`Skill not found: ${name}`));
+      return;
+    }
+    console.log(chalk.blue(`Installing skill: ${name}...`));
+    console.log(chalk.gray(`  Source: ${skill.source}`));
+    console.log(chalk.green(`Skill "${name}" installed successfully (stub)`));
+  });
+
 // Config commands
 program
   .command('config')
   .description('Manage configuration')
   .action(() => {
-    console.log(chalk.blue('⚙️  Config management'));
+    console.log(chalk.blue('Config management'));
     console.log(chalk.gray('   Subcommands: view, set, reset'));
   });
 
