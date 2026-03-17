@@ -1,0 +1,5 @@
+packages:
+  - 'frameworks/claw'
+  - 'apps/**'
+  - 'packages/**'
+  - 'templates/**'

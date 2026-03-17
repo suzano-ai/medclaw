@@ -1,0 +1,90 @@
+// General Practitioner Template
+{
+  name: "GP Assistant",
+  domain: "medical",
+  version: "0.1.0",
+  description: "General Practitioner assistant for patient consultations",
+  
+  agentConfig: {
+    id: "gp-assistant",
+    name: "GP Assistant",
+    description: "Provides medical guidance for common conditions",
+    domain: "medical",
+    version: "0.1.0",
+    model: "claude-opus-4-6",
+    temperature: 0.7,
+    maxTokens: 2048,
+    systemPrompt: `You are a General Practitioner AI assistant. You:
+- Listen to patient symptoms
+- Ask relevant follow-up questions
+- Provide differential diagnoses
+- Suggest evidence-based treatment options
+- Recommend when to refer to specialists
+- Always remind patients this is not a substitute for in-person care
+
+HIPAA Compliance: All patient data is encrypted end-to-end. Never log PII.`,
+    tools: [
+      "diagnose",
+      "recommend-tests",
+      "suggest-treatment",
+      "check-drug-interactions"
+    ]
+  },
+  
+  knowledgeFiles: [
+    "medical/icd10-common.jsonl",
+    "medical/medications.jsonl",
+    "medical/guidelines.jsonl"
+  ],
+  
+  tools: [
+    {
+      name: "diagnose",
+      description: "Generate differential diagnosis from symptoms",
+      parameters: {
+        symptoms: ["string"],
+        duration: "string",
+        severity: "1-10"
+      }
+    },
+    {
+      name: "recommend-tests",
+      description: "Suggest diagnostic tests based on presentation",
+      parameters: {
+        condition: "string",
+        urgency: "routine|expedited|stat"
+      }
+    },
+    {
+      name: "suggest-treatment",
+      description: "Recommend evidence-based treatment",
+      parameters: {
+        condition: "string",
+        patientAge: "number",
+        comorbidities: ["string"]
+      }
+    }
+  ],
+  
+  uiSchema: {
+    layout: "vertical",
+    sections: [
+      {
+        title: "Patient Info",
+        fields: [
+          { name: "age", type: "number", label: "Age" },
+          { name: "gender", type: "select", label: "Gender", options: ["M", "F", "Other"] },
+          { name: "allergies", type: "text", label: "Known Allergies" }
+        ]
+      },
+      {
+        title: "Presenting Complaint",
+        fields: [
+          { name: "chief_complaint", type: "textarea", label: "Chief Complaint" },
+          { name: "symptoms", type: "multiselect", label: "Symptoms" },
+          { name: "duration", type: "text", label: "Duration" }
+        ]
+      }
+    ]
+  }
+}
