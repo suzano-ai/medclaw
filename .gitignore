@@ -1,0 +1,44 @@
+# Data directories
+/data/
+/dist/
+
+# Dependencies
+node_modules/
+.pnpm-debug.log
+pnpm-lock.yaml.bak
+
+# TypeScript
+*.d.ts
+*.js.map
+*.d.ts.map
+
+# Build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Temporary
+*.tmp
+*.temp
+.cache/
+
+# Logs
+*.log
+logs/
+
+# OS
+Thumbs.db
+.DS_Store
