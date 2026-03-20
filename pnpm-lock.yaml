@@ -14,6 +14,9 @@ importers:
 
   apps/cli:
     dependencies:
+      '@medclaw/framework':
+        specifier: workspace:*
+        version: link:../../frameworks/claw
       '@medclaw/types':
         specifier: workspace:*
         version: link:../../packages/types
@@ -89,12 +92,28 @@ importers:
 
   frameworks/claw:
     dependencies:
+      '@medclaw/gateway':
+        specifier: workspace:*
+        version: link:../../packages/gateway
       '@medclaw/types':
         specifier: workspace:*
         version: link:../../packages/types
       '@medclaw/utils':
         specifier: workspace:*
         version: link:../../packages/utils
+    devDependencies:
+      '@types/node':
+        specifier: ^20.0.0
+        version: 20.19.37
+      typescript:
+        specifier: ^5.4.0
+        version: 5.9.3
+
+  packages/gateway:
+    dependencies:
+      '@medclaw/types':
+        specifier: workspace:*
+        version: link:../types
     devDependencies:
       '@types/node':
         specifier: ^20.0.0

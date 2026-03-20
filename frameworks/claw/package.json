@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "@medclaw/types": "workspace:*",
-    "@medclaw/utils": "workspace:*"
+    "@medclaw/utils": "workspace:*",
+    "@medclaw/gateway": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.4.0",

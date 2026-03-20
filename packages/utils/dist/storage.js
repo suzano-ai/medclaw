@@ -19,73 +19,102 @@ export class FileStorage {
             }
         }
     }
-    /**
-     * Save agent config
-     */
+    getAgentPath(agentId) {
+        return path.join(this.config.agentsDir, `${agentId}.json`);
+    }
+    getSessionPath(sessionId) {
+        return path.join(this.config.sessionsDir, `${sessionId}.jsonl`);
+    }
     saveAgent(agentId, config) {
-        const filePath = path.join(this.config.agentsDir, `${agentId}.json`);
-        fs.writeFileSync(filePath, JSON.stringify(config, null, 2));
+        fs.writeFileSync(this.getAgentPath(agentId), JSON.stringify(config, null, 2));
     }
-    /**
-     * Load agent config
-     */
     loadAgent(agentId) {
-        const filePath = path.join(this.config.agentsDir, `${agentId}.json`);
+        const filePath = this.getAgentPath(agentId);
         if (!fs.existsSync(filePath))
             return null;
-        const data = fs.readFileSync(filePath, 'utf-8');
-        return JSON.parse(data);
+        return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
     }
-    /**
-     * List all agents
-     */
     listAgents() {
-        const dir = this.config.agentsDir;
-        if (!fs.existsSync(dir))
+        if (!fs.existsSync(this.config.agentsDir))
             return [];
-        return fs
-            .readdirSync(dir)
-            .filter((f) => f.endsWith('.json'))
-            .map((f) => f.replace('.json', ''));
+        return fs.readdirSync(this.config.agentsDir).filter((f) => f.endsWith('.json')).map((f) => f.replace('.json', ''));
     }
-    /**
-     * Save session (append-only JSONL)
-     */
     saveSession(sessionId, session) {
-        const filePath = path.join(this.config.sessionsDir, `${sessionId}.jsonl`);
-        // For now, just write the whole session as JSON
-        // TODO: Implement append-only JSONL format
-        fs.writeFileSync(filePath, JSON.stringify(session) + '\n');
+        const filePath = this.getSessionPath(sessionId);
+        const lines = [];
+        const meta = {
+            type: 'session.meta',
+            sessionId,
+            agentId: session.agentId,
+            createdAt: session.createdAt,
+            updatedAt: session.updatedAt,
+            metadata: session.metadata,
+        };
+        lines.push(JSON.stringify(meta));
+        for (const message of session.messages) {
+            const record = { type: 'message', sessionId, message };
+            lines.push(JSON.stringify(record));
+        }
+        fs.writeFileSync(filePath, `${lines.join('\n')}\n`);
     }
-    /**
-     * Load session
-     */
     loadSession(sessionId) {
-        const filePath = path.join(this.config.sessionsDir, `${sessionId}.jsonl`);
+        const filePath = this.getSessionPath(sessionId);
         if (!fs.existsSync(filePath))
             return null;
-        const data = fs.readFileSync(filePath, 'utf-8').trim();
-        return JSON.parse(data);
+        const lines = fs.readFileSync(filePath, 'utf-8').split('\n').map((line) => line.trim()).filter(Boolean);
+        if (lines.length === 0)
+            return null;
+        let meta = null;
+        const messages = [];
+        for (const line of lines) {
+            const record = JSON.parse(line);
+            if ('type' in record) {
+                if (record.type === 'session.meta') {
+                    meta = record;
+                }
+                else if (record.type === 'message') {
+                    messages.push(record.message);
+                }
+                continue;
+            }
+            if ('messages' in record) {
+                return record;
+            }
+            if ('role' in record && 'content' in record) {
+                messages.push(record);
+            }
+        }
+        if (!meta) {
+            return null;
+        }
+        return {
+            id: sessionId,
+            agentId: meta.agentId,
+            createdAt: meta.createdAt,
+            updatedAt: messages.length > 0 ? messages[messages.length - 1].timestamp : meta.updatedAt,
+            messages,
+            metadata: meta.metadata,
+        };
     }
-    /**
-     * Append message to session
-     */
     appendToSession(sessionId, message) {
-        const filePath = path.join(this.config.sessionsDir, `${sessionId}.jsonl`);
-        fs.appendFileSync(filePath, JSON.stringify(message) + '\n');
+        const filePath = this.getSessionPath(sessionId);
+        const session = this.loadSession(sessionId);
+        if (!session) {
+            throw new Error(`Session ${sessionId} not found`);
+        }
+        const existingLines = fs.readFileSync(filePath, 'utf-8').split('\n').map((line) => line.trim()).filter(Boolean);
+        const meta = JSON.parse(existingLines[0]);
+        meta.updatedAt = message.timestamp;
+        existingLines[0] = JSON.stringify(meta);
+        existingLines.push(JSON.stringify({ type: 'message', sessionId, message }));
+        fs.writeFileSync(filePath, `${existingLines.join('\n')}\n`);
     }
-    /**
-     * List all sessions for an agent
-     */
     listSessions(agentId) {
-        const dir = this.config.sessionsDir;
-        if (!fs.existsSync(dir))
+        if (!fs.existsSync(this.config.sessionsDir))
             return [];
-        // For now, return all sessions
-        // TODO: Filter by agentId metadata
-        return fs
-            .readdirSync(dir)
-            .filter((f) => f.endsWith('.jsonl'))
-            .map((f) => f.replace('.jsonl', ''));
+        const sessionIds = fs.readdirSync(this.config.sessionsDir).filter((f) => f.endsWith('.jsonl')).map((f) => f.replace('.jsonl', ''));
+        if (!agentId)
+            return sessionIds;
+        return sessionIds.filter((sessionId) => this.loadSession(sessionId)?.agentId === agentId);
     }
 }

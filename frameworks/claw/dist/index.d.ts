@@ -3,37 +3,24 @@
  * Extends OpenClaw with domain-specific capabilities
  */
 import { AgentConfig, SessionState, Message, TemplateConfig } from '@medclaw/types';
+import { OpenClawAdapter } from '@medclaw/gateway';
 export declare class ClawFramework {
     private config;
     private sessions;
     private storage;
-    constructor(config: AgentConfig, storageDir?: string);
-    /**
-     * Create a new session
-     */
+    private gateway;
+    constructor(config: AgentConfig, storageDir?: string, gateway?: OpenClawAdapter);
     createSession(sessionId: string): SessionState;
-    /**
-     * Add message to session
-     */
     addMessage(sessionId: string, role: 'user' | 'assistant' | 'system', content: string): Message;
-    /**
-     * Get session
-     */
     getSession(sessionId: string): SessionState | undefined;
-    /**
-     * Get agent config
-     */
+    listSessions(): string[];
     getConfig(): AgentConfig;
-    /**
-     * Process user message (stub for OpenClaw integration)
-     */
+    private getOrLoadSession;
     processMessage(sessionId: string, userMessage: string): Promise<string>;
 }
-/**
- * Template-based agent factory
- */
 export declare class TemplateFactory {
-    static createFromTemplate(template: TemplateConfig): ClawFramework;
+    static createFromTemplate(template: TemplateConfig, storageDir?: string): ClawFramework;
 }
 export * from '@medclaw/types';
 export { FileStorage } from '@medclaw/utils';
+export { OpenClawAdapter } from '@medclaw/gateway';

@@ -5,22 +5,28 @@
 
 import { AgentConfig, SessionState, Message, TemplateConfig } from '@medclaw/types';
 import { FileStorage } from '@medclaw/utils';
+import { OpenClawAdapter } from '@medclaw/gateway';
 
 export class ClawFramework {
   private config: AgentConfig;
   private sessions: Map<string, SessionState> = new Map();
   private storage: FileStorage;
+  private gateway: OpenClawAdapter;
 
-  constructor(config: AgentConfig, storageDir?: string) {
+  constructor(config: AgentConfig, storageDir?: string, gateway?: OpenClawAdapter) {
     this.config = config;
     this.storage = new FileStorage(storageDir || './data');
+    this.gateway = gateway ?? new OpenClawAdapter();
     console.log(`[MedClaw] Initialized agent: ${config.name}`);
   }
 
-  /**
-   * Create a new session
-   */
   createSession(sessionId: string): SessionState {
+    const existing = this.storage.loadSession(sessionId);
+    if (existing) {
+      this.sessions.set(sessionId, existing);
+      return existing;
+    }
+
     const session: SessionState = {
       id: sessionId,
       agentId: this.config.id,
@@ -33,72 +39,74 @@ export class ClawFramework {
     return session;
   }
 
-  /**
-   * Add message to session
-   */
-  addMessage(
-    sessionId: string,
-    role: 'user' | 'assistant' | 'system',
-    content: string
-  ): Message {
-    const session = this.sessions.get(sessionId);
+  addMessage(sessionId: string, role: 'user' | 'assistant' | 'system', content: string): Message {
+    const session = this.getOrLoadSession(sessionId);
     if (!session) throw new Error(`Session ${sessionId} not found`);
 
     const message: Message = {
-      id: `msg_${Date.now()}`,
+      id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       role,
       content,
       timestamp: new Date().toISOString(),
     };
 
     session.messages.push(message);
-    session.updatedAt = new Date().toISOString();
-    
-    // Persist to storage
+    session.updatedAt = message.timestamp;
+    this.sessions.set(sessionId, session);
     this.storage.appendToSession(sessionId, message);
 
     return message;
   }
 
-  /**
-   * Get session
-   */
   getSession(sessionId: string): SessionState | undefined {
-    return this.sessions.get(sessionId);
+    return this.getOrLoadSession(sessionId);
   }
 
-  /**
-   * Get agent config
-   */
+  listSessions(): string[] {
+    return this.storage.listSessions(this.config.id);
+  }
+
   getConfig(): AgentConfig {
     return this.config;
   }
 
-  /**
-   * Process user message (stub for OpenClaw integration)
-   */
+  private getOrLoadSession(sessionId: string): SessionState | undefined {
+    const inMemory = this.sessions.get(sessionId);
+    if (inMemory) return inMemory;
+
+    const persisted = this.storage.loadSession(sessionId) ?? undefined;
+    if (persisted) {
+      this.sessions.set(sessionId, persisted);
+    }
+    return persisted;
+  }
+
   async processMessage(sessionId: string, userMessage: string): Promise<string> {
+    const session = this.getOrLoadSession(sessionId) ?? this.createSession(sessionId);
     this.addMessage(sessionId, 'user', userMessage);
 
-    // TODO: Connect to OpenClaw gateway
-    // TODO: Invoke LLM
-    // TODO: Return response
+    const userMessageRecord = {
+      id: `pending_${Date.now()}`,
+      role: 'user' as const,
+      content: userMessage,
+      timestamp: new Date().toISOString(),
+    };
 
-    const response = `[${this.config.domain}] Processing: ${userMessage.substring(0, 50)}...`;
+    const result = await this.gateway.run(this.config, session.messages.concat(userMessageRecord));
+
+    const response = result.response || `[${this.config.domain}] No response returned by gateway.`;
     this.addMessage(sessionId, 'assistant', response);
 
     return response;
   }
 }
 
-/**
- * Template-based agent factory
- */
 export class TemplateFactory {
-  static createFromTemplate(template: TemplateConfig): ClawFramework {
-    return new ClawFramework(template.agentConfig);
+  static createFromTemplate(template: TemplateConfig, storageDir?: string): ClawFramework {
+    return new ClawFramework(template.agentConfig, storageDir);
   }
 }
 
 export * from '@medclaw/types';
 export { FileStorage } from '@medclaw/utils';
+export { OpenClawAdapter } from '@medclaw/gateway';
