@@ -5,6 +5,7 @@ import chalk from 'chalk';
 import { AgentConfig, TemplateConfig } from '@medclaw/types';
 import { FileStorage, getSkill, getSkillsByCategory, SkillCategory } from '@medclaw/utils';
 import { ClawFramework } from '@medclaw/framework';
+import { OpenClawAdapter } from '@medclaw/gateway';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vm from 'vm';
@@ -42,7 +43,7 @@ function createAgentConfig(template: TemplateConfig, customName?: string, custom
       template: template.name,
       createdAt: new Date().toISOString(),
     },
-  } as AgentConfig & { metadata: Record<string, string> };
+  };
 }
 
 program.name('medclaw').description('MedClaw - Domain-specific AI agent framework').version('0.1.0');
@@ -78,6 +79,33 @@ program.command('list')
       if (!agent) continue;
       console.log(chalk.white(`   - ${agent.id}`));
       console.log(chalk.gray(`     ${agent.name} · ${agent.domain} · model=${agent.model}`));
+    }
+  });
+
+program.command('sessions <agentId>')
+  .description('List persisted sessions for an agent')
+  .action((agentId) => {
+    const agent = storage.loadAgent(agentId);
+    if (!agent) {
+      console.log(chalk.red(`Agent not found: ${agentId}`));
+      process.exitCode = 1;
+      return;
+    }
+
+    const sessions = storage.listSessionSummaries(agentId);
+    console.log(chalk.blue(`🗂️  Sessions for ${agentId}:`));
+
+    if (sessions.length === 0) {
+      console.log(chalk.gray('   No sessions yet. Run: medclaw run <agentId> --message "..."'));
+      return;
+    }
+
+    for (const session of sessions) {
+      console.log(chalk.white(`   - ${session.id}`));
+      console.log(chalk.gray(`     ${session.messageCount} messages · updated ${session.updatedAt}`));
+      if (session.lastMessage) {
+        console.log(chalk.gray(`     last ${session.lastMessage.role}: ${session.lastMessage.content.slice(0, 120)}`));
+      }
     }
   });
 
@@ -120,6 +148,33 @@ program.command('templates')
     console.log(chalk.gray('   - legal/contract-review'));
     console.log(chalk.gray('   - finance/tax-advisor'));
     console.log(chalk.gray('   - sports/performance-coach'));
+  });
+
+const gateway = program.command('gateway').description('Manage the OpenClaw gateway adapter');
+
+gateway.command('status')
+  .description('Show OpenClaw gateway adapter status')
+  .action(async () => {
+    const adapter = new OpenClawAdapter();
+    const status = await adapter.getStatus();
+    console.log(chalk.blue('🌐 OpenClaw gateway adapter'));
+    console.log(chalk.gray(`   Base URL: ${status.baseUrl}`));
+    console.log(chalk.gray(`   Enabled: ${status.enabled ? 'yes' : 'no'}`));
+    console.log(chalk.gray(`   Reachable: ${status.reachable ? 'yes' : 'no'}`));
+  });
+
+gateway.command('start')
+  .description('Start OpenClaw gateway if it is not already running')
+  .action(async () => {
+    const adapter = new OpenClawAdapter();
+    const result = await adapter.start();
+    if (result.started) {
+      console.log(chalk.green('✓ OpenClaw gateway started'));
+    } else {
+      console.log(chalk.green('✓ OpenClaw gateway already running'));
+    }
+    console.log(chalk.gray(`   Base URL: ${result.status.baseUrl}`));
+    console.log(chalk.gray(`   Reachable: ${result.status.reachable ? 'yes' : 'no'}`));
   });
 
 const skills = program.command('skills').description('Manage OpenClaw medical skills');

@@ -17,6 +17,9 @@ importers:
       '@medclaw/framework':
         specifier: workspace:*
         version: link:../../frameworks/claw
+      '@medclaw/gateway':
+        specifier: workspace:*
+        version: link:../../packages/gateway
       '@medclaw/types':
         specifier: workspace:*
         version: link:../../packages/types

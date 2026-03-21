@@ -14,6 +14,7 @@ export interface AgentConfig {
     maxTokens?: number;
     tools?: string[];
     knowledge?: KnowledgeSource[];
+    metadata?: Record<string, any>;
 }
 export interface KnowledgeSource {
     type: "file" | "url" | "database" | "embedding";
@@ -35,6 +36,15 @@ export interface Message {
     role: "user" | "assistant" | "system";
     content: string;
     timestamp: string;
+    metadata?: Record<string, any>;
+}
+export interface SessionSummary {
+    id: string;
+    agentId: string;
+    createdAt: string;
+    updatedAt: string;
+    messageCount: number;
+    lastMessage?: Message;
     metadata?: Record<string, any>;
 }
 export interface TemplateConfig {

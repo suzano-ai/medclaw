@@ -15,6 +15,7 @@ export declare class ClawFramework {
     getSession(sessionId: string): SessionState | undefined;
     listSessions(): string[];
     getConfig(): AgentConfig;
+    getGateway(): OpenClawAdapter;
     private getOrLoadSession;
     processMessage(sessionId: string, userMessage: string): Promise<string>;
 }

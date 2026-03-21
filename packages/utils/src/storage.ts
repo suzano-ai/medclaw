@@ -4,7 +4,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { AgentConfig, Message, SessionState } from '@medclaw/types';
+import { AgentConfig, Message, SessionState, SessionSummary } from '@medclaw/types';
 
 export interface StorageConfig {
   dataDir: string;
@@ -12,9 +12,22 @@ export interface StorageConfig {
   sessionsDir: string;
 }
 
-type SessionRecord =
-  | { type: 'session.meta'; sessionId: string; agentId: string; createdAt: string; updatedAt: string; metadata?: Record<string, any> }
-  | { type: 'message'; sessionId: string; message: Message };
+type SessionMetaRecord = {
+  type: 'session.meta';
+  sessionId: string;
+  agentId: string;
+  createdAt: string;
+  updatedAt: string;
+  metadata?: Record<string, any>;
+};
+
+type SessionMessageRecord = {
+  type: 'message';
+  sessionId: string;
+  message: Message;
+};
+
+type SessionRecord = SessionMetaRecord | SessionMessageRecord;
 
 export class FileStorage {
   private config: StorageConfig;
@@ -61,23 +74,7 @@ export class FileStorage {
 
   saveSession(sessionId: string, session: SessionState): void {
     const filePath = this.getSessionPath(sessionId);
-    const lines: string[] = [];
-
-    const meta: SessionRecord = {
-      type: 'session.meta',
-      sessionId,
-      agentId: session.agentId,
-      createdAt: session.createdAt,
-      updatedAt: session.updatedAt,
-      metadata: session.metadata,
-    };
-    lines.push(JSON.stringify(meta));
-
-    for (const message of session.messages) {
-      const record: SessionRecord = { type: 'message', sessionId, message };
-      lines.push(JSON.stringify(record));
-    }
-
+    const lines = this.serializeSession(sessionId, session);
     fs.writeFileSync(filePath, `${lines.join('\n')}\n`);
   }
 
@@ -88,7 +85,7 @@ export class FileStorage {
     const lines = fs.readFileSync(filePath, 'utf-8').split('\n').map((line) => line.trim()).filter(Boolean);
     if (lines.length === 0) return null;
 
-    let meta: Extract<SessionRecord, { type: 'session.meta' }> | null = null;
+    let meta: SessionMetaRecord | null = null;
     const messages: Message[] = [];
 
     for (const line of lines) {
@@ -134,21 +131,66 @@ export class FileStorage {
       throw new Error(`Session ${sessionId} not found`);
     }
 
-    const existingLines = fs.readFileSync(filePath, 'utf-8').split('\n').map((line) => line.trim()).filter(Boolean);
-    const meta = JSON.parse(existingLines[0]) as Extract<SessionRecord, { type: 'session.meta' }>;
-    meta.updatedAt = message.timestamp;
-    existingLines[0] = JSON.stringify(meta);
-    existingLines.push(JSON.stringify({ type: 'message', sessionId, message } satisfies SessionRecord));
-    fs.writeFileSync(filePath, `${existingLines.join('\n')}\n`);
+    session.messages.push(message);
+    session.updatedAt = message.timestamp;
+    this.saveSession(sessionId, session);
+
+    if (!fs.existsSync(filePath)) {
+      throw new Error(`Failed to persist session ${sessionId}`);
+    }
   }
 
   listSessions(agentId?: string): string[] {
+    return this.listSessionSummaries(agentId).map((session) => session.id);
+  }
+
+  listSessionSummaries(agentId?: string): SessionSummary[] {
     if (!fs.existsSync(this.config.sessionsDir)) return [];
 
-    const sessionIds = fs.readdirSync(this.config.sessionsDir).filter((f) => f.endsWith('.jsonl')).map((f) => f.replace('.jsonl', ''));
+    const sessionIds = fs.readdirSync(this.config.sessionsDir)
+      .filter((f) => f.endsWith('.jsonl'))
+      .map((f) => f.replace('.jsonl', ''));
 
-    if (!agentId) return sessionIds;
+    const summaries = sessionIds
+      .map((sessionId) => this.summarizeSession(sessionId))
+      .filter((summary): summary is SessionSummary => Boolean(summary));
 
-    return sessionIds.filter((sessionId) => this.loadSession(sessionId)?.agentId === agentId);
+    return summaries
+      .filter((summary) => !agentId || summary.agentId === agentId)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  private summarizeSession(sessionId: string): SessionSummary | null {
+    const session = this.loadSession(sessionId);
+    if (!session) return null;
+
+    return {
+      id: session.id,
+      agentId: session.agentId,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+      messageCount: session.messages.length,
+      lastMessage: session.messages[session.messages.length - 1],
+      metadata: session.metadata,
+    };
+  }
+
+  private serializeSession(sessionId: string, session: SessionState): string[] {
+    const meta: SessionMetaRecord = {
+      type: 'session.meta',
+      sessionId,
+      agentId: session.agentId,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+      metadata: session.metadata,
+    };
+
+    const messageRecords = session.messages.map((message) => JSON.stringify({
+      type: 'message',
+      sessionId,
+      message,
+    } satisfies SessionMessageRecord));
+
+    return [JSON.stringify(meta), ...messageRecords];
   }
 }

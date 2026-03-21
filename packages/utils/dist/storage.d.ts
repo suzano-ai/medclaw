@@ -1,7 +1,7 @@
 /**
  * File-based storage for agents and sessions
  */
-import { AgentConfig, Message, SessionState } from '@medclaw/types';
+import { AgentConfig, Message, SessionState, SessionSummary } from '@medclaw/types';
 export interface StorageConfig {
     dataDir: string;
     agentsDir: string;
@@ -20,4 +20,7 @@ export declare class FileStorage {
     loadSession(sessionId: string): SessionState | null;
     appendToSession(sessionId: string, message: Message): void;
     listSessions(agentId?: string): string[];
+    listSessionSummaries(agentId?: string): SessionSummary[];
+    private summarizeSession;
+    private serializeSession;
 }

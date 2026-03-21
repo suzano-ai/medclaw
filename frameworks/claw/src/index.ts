@@ -17,6 +17,7 @@ export class ClawFramework {
     this.config = config;
     this.storage = new FileStorage(storageDir || './data');
     this.gateway = gateway ?? new OpenClawAdapter();
+    this.storage.saveAgent(config.id, config);
     console.log(`[MedClaw] Initialized agent: ${config.name}`);
   }
 
@@ -33,6 +34,10 @@ export class ClawFramework {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       messages: [],
+      metadata: {
+        agentName: this.config.name,
+        gatewayEnabled: this.gateway.isEnabled(),
+      },
     };
     this.sessions.set(sessionId, session);
     this.storage.saveSession(sessionId, session);
@@ -53,7 +58,7 @@ export class ClawFramework {
     session.messages.push(message);
     session.updatedAt = message.timestamp;
     this.sessions.set(sessionId, session);
-    this.storage.appendToSession(sessionId, message);
+    this.storage.saveSession(sessionId, session);
 
     return message;
   }
@@ -68,6 +73,10 @@ export class ClawFramework {
 
   getConfig(): AgentConfig {
     return this.config;
+  }
+
+  getGateway(): OpenClawAdapter {
+    return this.gateway;
   }
 
   private getOrLoadSession(sessionId: string): SessionState | undefined {
@@ -85,14 +94,7 @@ export class ClawFramework {
     const session = this.getOrLoadSession(sessionId) ?? this.createSession(sessionId);
     this.addMessage(sessionId, 'user', userMessage);
 
-    const userMessageRecord = {
-      id: `pending_${Date.now()}`,
-      role: 'user' as const,
-      content: userMessage,
-      timestamp: new Date().toISOString(),
-    };
-
-    const result = await this.gateway.run(this.config, session.messages.concat(userMessageRecord));
+    const result = await this.gateway.run(this.config, session.messages);
 
     const response = result.response || `[${this.config.domain}] No response returned by gateway.`;
     this.addMessage(sessionId, 'assistant', response);
